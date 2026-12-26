@@ -49,128 +49,236 @@ from matplotlib.figure import Figure
 from matplotlib.backends.backend_pdf import PdfPages
 from matplotlib.patches import Rectangle
 
-import streamlit as st
-
 from pathlib import Path
 from PIL import Image
 import streamlit as st
 
-ICON_PATH = Path(__file__).parent / "logo.png"
+ICON_PATH = Path(__file__).parent / "assets" / "logo.png"
 
 # Thread lock for Matplotlib's non-thread-safe mathtext parser (used in A4 PDF export)
 _MPL_LOCK = threading.Lock()
 
 
+def is_dark_theme() -> bool:
+    """Automatically detect whether the user's active Streamlit UI theme is dark."""
+    try:
+        theme = getattr(st.context, "theme", None)
+        if theme is not None:
+            t_type = getattr(theme, "type", None) or (
+                theme.get("type") if isinstance(theme, dict) else None
+            )
+            if t_type:
+                return str(t_type).lower() == "dark"
+    except Exception:
+        pass
+    try:
+        base = st.get_option("theme.base")
+        if base:
+            return str(base).lower() == "dark"
+    except Exception:
+        pass
+    return False
+
+
 # ==============================================================================
-# 1. PAGE CONFIG & CUSTOM LIGHT-ACADEMIC STYLING
+# 1. PAGE CONFIG & ADAPTIVE LIGHT/DARK STYLING
 # ==============================================================================
 st.set_page_config(
     page_title="Aeroelasticity dynamicapp python porting",
-    page_icon=Image.open(ICON_PATH),
+    page_icon=Image.open(ICON_PATH) if ICON_PATH.exists() else "✈️",
     layout="wide",
     initial_sidebar_state="expanded",
 )
 
-st.markdown(
-    """
-    <style>
-        .block-container {
-            padding-top: 1.4rem;
-            padding-bottom: 2rem;
-        }
-        .active-banner {
-            background: linear-gradient(135deg, #eef5ff 0%, #f8fbff 100%);
-            border: 1px solid #bfdbfe;
-            border-left: 5px solid #1d4ed8;
-            border-radius: 8px;
-            padding: 12px 16px;
-            margin-bottom: 14px;
-            color: #0f2a5e;
-            font-size: 0.94rem;
-            line-height: 1.5;
-        }
-        .assumption-card {
-            background: #ffffff;
-            border: 1px solid #cbd5e1;
-            border-radius: 8px;
-            margin-bottom: 10px;
-            overflow: hidden;
-            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
-        }
-        .assumption-card.active {
-            background: #f0f7ff;
-            border: 2px solid #2563eb;
-            box-shadow: 0 2px 6px rgba(37, 99, 235, 0.10);
-        }
-        .assumption-hdr {
-            background: #eef2f6;
-            color: #1e293b;
-            padding: 8px 14px;
-            font-weight: 700;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            gap: 10px;
-        }
-        .assumption-card.active .assumption-hdr {
-            background: #d8e9ff;
-            color: #0b2d6b;
-        }
-        .badge-active {
-            background: #1d4ed8;
-            color: #ffffff;
-            font-size: 0.75rem;
-            font-weight: 700;
-            padding: 2px 9px;
-            border-radius: 999px;
-            letter-spacing: 0.04em;
-            white-space: nowrap;
-        }
-        .badge-alt {
-            background: #e2e8f0;
-            color: #475569;
-            font-size: 0.74rem;
-            font-weight: 600;
-            padding: 2px 9px;
-            border-radius: 999px;
-            white-space: nowrap;
-        }
-        .assumption-body {
-            padding: 10px 14px;
-            color: #0f172a;
-            font-size: 0.93rem;
-            line-height: 1.48;
-        }
-        .assumption-row {
-            margin-bottom: 5px;
-        }
-        .lbl-eff { color: #0369a1; font-weight: 700; }
-        .lbl-pro { color: #15803d; font-weight: 700; }
-        .lbl-con { color: #b91c1c; font-weight: 700; }
-        .formula-card-title {
-            color: #0f387a;
-            font-weight: 700;
-            font-size: 1.05rem;
-            margin-bottom: 0.25rem;
-        }
-        .formula-note {
-            color: #334155;
-            font-size: 0.88rem;
-            margin-top: 0.3rem;
-        }
-        .reg-pill {
-            background: #f1f5f9;
-            border: 1px solid #cbd5e1;
-            border-radius: 6px;
-            padding: 6px 8px;
-            font-size: 0.80rem;
-            color: #334155;
-            margin-bottom: 8px;
-        }
-    </style>
-    """,
-    unsafe_allow_html=True,
-)
+
+def inject_theme_css(dark: bool) -> None:
+    """Apply matching light or dark CSS for custom banners, assumption cards, and pills."""
+    if dark:
+        css = """
+        <style>
+            .block-container { padding-top: 1.4rem; padding-bottom: 2rem; }
+            .active-banner {
+                background: linear-gradient(135deg, #172554 0%, #1c2230 100%);
+                border: 1px solid #3b82f6;
+                border-left: 5px solid #60a5fa;
+                border-radius: 8px;
+                padding: 12px 16px;
+                margin-bottom: 14px;
+                color: #f1f5f9;
+                font-size: 0.94rem;
+                line-height: 1.5;
+            }
+            .assumption-card {
+                background: #1c1c1f;
+                border: 1px solid #323238;
+                border-radius: 8px;
+                margin-bottom: 10px;
+                overflow: hidden;
+            }
+            .assumption-card.active {
+                background: #13223a;
+                border: 2px solid #3b82f6;
+                box-shadow: 0 2px 8px rgba(59, 130, 246, 0.22);
+            }
+            .assumption-hdr {
+                background: #252529;
+                color: #e4e4e7;
+                padding: 8px 14px;
+                font-weight: 700;
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                gap: 10px;
+            }
+            .assumption-card.active .assumption-hdr {
+                background: #1e3a8a;
+                color: #eff6ff;
+            }
+            .badge-active {
+                background: #3b82f6;
+                color: #ffffff;
+                font-size: 0.75rem;
+                font-weight: 700;
+                padding: 2px 9px;
+                border-radius: 999px;
+                letter-spacing: 0.04em;
+                white-space: nowrap;
+            }
+            .badge-alt {
+                background: #323238;
+                color: #d4d4d8;
+                font-size: 0.74rem;
+                font-weight: 600;
+                padding: 2px 9px;
+                border-radius: 999px;
+                white-space: nowrap;
+            }
+            .assumption-body {
+                padding: 10px 14px;
+                color: #e4e4e7;
+                font-size: 0.93rem;
+                line-height: 1.48;
+            }
+            .assumption-row { margin-bottom: 5px; }
+            .lbl-eff { color: #38bdf8; font-weight: 700; }
+            .lbl-pro { color: #4ade80; font-weight: 700; }
+            .lbl-con { color: #f87171; font-weight: 700; }
+            .formula-card-title {
+                color: #93c5fd;
+                font-weight: 700;
+                font-size: 1.05rem;
+                margin-bottom: 0.25rem;
+            }
+            .formula-note {
+                color: #a1a1aa;
+                font-size: 0.88rem;
+                margin-top: 0.3rem;
+            }
+            .reg-pill {
+                background: #252529;
+                border: 1px solid #38383f;
+                border-radius: 6px;
+                padding: 6px 8px;
+                font-size: 0.80rem;
+                color: #e4e4e7;
+                margin-bottom: 8px;
+            }
+        </style>
+        """
+    else:
+        css = """
+        <style>
+            .block-container { padding-top: 1.4rem; padding-bottom: 2rem; }
+            .active-banner {
+                background: linear-gradient(135deg, #eef5ff 0%, #f8fbff 100%);
+                border: 1px solid #bfdbfe;
+                border-left: 5px solid #1d4ed8;
+                border-radius: 8px;
+                padding: 12px 16px;
+                margin-bottom: 14px;
+                color: #0f2a5e;
+                font-size: 0.94rem;
+                line-height: 1.5;
+            }
+            .assumption-card {
+                background: #ffffff;
+                border: 1px solid #cbd5e1;
+                border-radius: 8px;
+                margin-bottom: 10px;
+                overflow: hidden;
+                box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+            }
+            .assumption-card.active {
+                background: #f0f7ff;
+                border: 2px solid #2563eb;
+                box-shadow: 0 2px 6px rgba(37, 99, 235, 0.10);
+            }
+            .assumption-hdr {
+                background: #eef2f6;
+                color: #1e293b;
+                padding: 8px 14px;
+                font-weight: 700;
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                gap: 10px;
+            }
+            .assumption-card.active .assumption-hdr {
+                background: #d8e9ff;
+                color: #0b2d6b;
+            }
+            .badge-active {
+                background: #1d4ed8;
+                color: #ffffff;
+                font-size: 0.75rem;
+                font-weight: 700;
+                padding: 2px 9px;
+                border-radius: 999px;
+                letter-spacing: 0.04em;
+                white-space: nowrap;
+            }
+            .badge-alt {
+                background: #e2e8f0;
+                color: #475569;
+                font-size: 0.74rem;
+                font-weight: 600;
+                padding: 2px 9px;
+                border-radius: 999px;
+                white-space: nowrap;
+            }
+            .assumption-body {
+                padding: 10px 14px;
+                color: #0f172a;
+                font-size: 0.93rem;
+                line-height: 1.48;
+            }
+            .assumption-row { margin-bottom: 5px; }
+            .lbl-eff { color: #0369a1; font-weight: 700; }
+            .lbl-pro { color: #15803d; font-weight: 700; }
+            .lbl-con { color: #b91c1c; font-weight: 700; }
+            .formula-card-title {
+                color: #0f387a;
+                font-weight: 700;
+                font-size: 1.05rem;
+                margin-bottom: 0.25rem;
+            }
+            .formula-note {
+                color: #334155;
+                font-size: 0.88rem;
+                margin-top: 0.3rem;
+            }
+            .reg-pill {
+                background: #f1f5f9;
+                border: 1px solid #cbd5e1;
+                border-radius: 6px;
+                padding: 6px 8px;
+                font-size: 0.80rem;
+                color: #334155;
+                margin-bottom: 8px;
+            }
+        </style>
+        """
+    st.markdown(css, unsafe_allow_html=True)
 
 
 # ==============================================================================
@@ -588,28 +696,62 @@ def run_cached_simulation(
 # ==============================================================================
 # 4. PLOTTING & EXPORT HELPERS
 # ==============================================================================
-def make_crit_figure(res: dict, show_leg: bool) -> Figure:
-    fig = Figure(figsize=(8.6, 4.8), dpi=130, facecolor="white")
+DARK_MODE_COLORS = ["#4da6ff", "#ff9f43", "#2ecc71", "#c084fc", "#facc15"]
+
+
+def _style_axes(ax, dark: bool, show_leg: bool, leg_loc: str = "best", leg_fs: float | None = None):
+    """Apply consistent light or neutral-dark styling to a Matplotlib Axes."""
+    if dark:
+        # Subtle neutral lift over transparent figure so there is no blue-slate clash
+        ax.set_facecolor((1.0, 1.0, 1.0, 0.025))
+        ax.title.set_color("#f4f4f5")
+        ax.xaxis.label.set_color("#e4e4e7")
+        ax.yaxis.label.set_color("#e4e4e7")
+        ax.tick_params(colors="#d4d4d8")
+        for spine in ax.spines.values():
+            spine.set_color((1.0, 1.0, 1.0, 0.20))
+        ax.grid(True, color="#ffffff", alpha=0.12)
+    else:
+        ax.set_facecolor("white")
+        ax.grid(True, alpha=0.38)
+
+    if show_leg:
+        kwargs = {"loc": leg_loc}
+        if leg_fs is not None:
+            kwargs["fontsize"] = leg_fs
+        leg = ax.legend(**kwargs)
+        if dark and leg is not None:
+            leg.get_frame().set_facecolor((0.11, 0.11, 0.12, 0.88))
+            leg.get_frame().set_edgecolor((1.0, 1.0, 1.0, 0.18))
+            for txt in leg.get_texts():
+                txt.set_color("#f4f4f5")
+
+
+def make_crit_figure(res: dict, show_leg: bool, dark: bool = False) -> Figure:
+    fig_bg = (0.0, 0.0, 0.0, 0.0) if dark else "white"
+    fig = Figure(figsize=(8.6, 4.8), dpi=130, facecolor=fig_bg)
     ax = fig.add_subplot(111)
     lam = res["lam_deg"]
-    ax.plot(lam, res["Vdiv"], "-bo", linewidth=1.7, markersize=6, label="Divergence speed")
-    ax.plot(lam, res["Vflu"], "-rs", linewidth=1.7, markersize=6, label="Flutter speed")
+    c_div = "#4da6ff" if dark else "b"
+    c_flu = "#ff5c5c" if dark else "r"
+    ax.plot(lam, res["Vdiv"], "-o", color=c_div, linewidth=1.7, markersize=6, label="Divergence speed")
+    ax.plot(lam, res["Vflu"], "-s", color=c_flu, linewidth=1.7, markersize=6, label="Flutter speed")
     ax.set_title("Divergence and Flutter Speed vs Sweep Angle")
     ax.set_xlabel("Sweep angle Λ [deg]")
     ax.set_ylabel("Critical speed [m/s]")
     ax.set_xlim(lam[0], lam[-1])
-    ax.grid(True, alpha=0.38)
-    if show_leg:
-        ax.legend(loc="best")
+    _style_axes(ax, dark=dark, show_leg=show_leg, leg_loc="best")
     fig.tight_layout()
     return fig
 
 
-def make_vf_figure(res: dict, plot_lams: list[int], show_leg: bool, use_colors: bool) -> Figure:
-    fig = Figure(figsize=(12.2, 4.4), dpi=130, facecolor="white")
+def make_vf_figure(res: dict, plot_lams: list[int], show_leg: bool, use_colors: bool, dark: bool = False) -> Figure:
+    fig_bg = (0.0, 0.0, 0.0, 0.0) if dark else "white"
+    fig = Figure(figsize=(12.2, 4.4), dpi=130, facecolor=fig_bg)
     vel = res["vel"]
     ndof = res["ndof"]
     cmap = matplotlib.colormaps["tab10"]
+    mono_col = "#e4e4e7" if dark else "black"
 
     for p, lam_val in enumerate(plot_lams):
         ax = fig.add_subplot(1, 3, p + 1)
@@ -617,7 +759,10 @@ def make_vf_figure(res: dict, plot_lams: list[int], show_leg: bool, use_colors: 
         for imode in range(ndof):
             idx_pos = ndof + imode
             idx_neg = ndof - 1 - imode
-            col = cmap(imode % 10) if use_colors else "black"
+            if use_colors:
+                col = DARK_MODE_COLORS[imode % len(DARK_MODE_COLORS)] if dark else cmap(imode % 10)
+            else:
+                col = mono_col
             lbl = f"Mode {imode + 1}" if use_colors else ("Modal frequencies" if imode == 0 else None)
             ax.plot(vel, res["freq_all"][idx_pos, :, iL], color=col, linewidth=1.3, label=lbl)
             ax.plot(vel, res["freq_all"][idx_neg, :, iL], color=col, linewidth=1.3)
@@ -625,18 +770,18 @@ def make_vf_figure(res: dict, plot_lams: list[int], show_leg: bool, use_colors: 
         ax.set_title(f"Frequency vs Speed (Λ = {lam_val}°)")
         ax.set_xlabel("Air Speed (m/s)")
         ax.set_ylabel("Frequency (Hz)" if p == 0 else "")
-        ax.grid(True, alpha=0.38)
-        if show_leg:
-            ax.legend(loc="best", fontsize=8)
+        _style_axes(ax, dark=dark, show_leg=show_leg, leg_loc="best", leg_fs=8)
     fig.tight_layout()
     return fig
 
 
-def make_vg_figure(res: dict, plot_lams: list[int], show_leg: bool, use_colors: bool) -> Figure:
-    fig = Figure(figsize=(12.2, 4.4), dpi=130, facecolor="white")
+def make_vg_figure(res: dict, plot_lams: list[int], show_leg: bool, use_colors: bool, dark: bool = False) -> Figure:
+    fig_bg = (0.0, 0.0, 0.0, 0.0) if dark else "white"
+    fig = Figure(figsize=(12.2, 4.4), dpi=130, facecolor=fig_bg)
     vel = res["vel"]
     ndof = res["ndof"]
     cmap = matplotlib.colormaps["tab10"]
+    mono_col = "#e4e4e7" if dark else "black"
 
     for p, lam_val in enumerate(plot_lams):
         ax = fig.add_subplot(1, 3, p + 1)
@@ -650,36 +795,41 @@ def make_vg_figure(res: dict, plot_lams: list[int], show_leg: bool, use_colors: 
         for imode in range(ndof):
             idx_pos = ndof + imode
             idx_neg = ndof - 1 - imode
-            col = cmap(imode % 10) if use_colors else "black"
+            if use_colors:
+                col = DARK_MODE_COLORS[imode % len(DARK_MODE_COLORS)] if dark else cmap(imode % 10)
+            else:
+                col = mono_col
             lbl = f"Mode {imode + 1}" if use_colors else ("Modal damping" if imode == 0 else None)
             ax.plot(vel, damp_data[idx_pos, :], color=col, linewidth=1.3, label=lbl)
             ax.plot(vel, damp_data[idx_neg, :], color=col, linewidth=1.3)
 
-        ax.axhline(0, color="k" if use_colors else "r", linestyle="--" if use_colors else "-", linewidth=1.1)
+        zero_col = ("#a1a1aa" if dark else "k") if use_colors else ("#ff5c5c" if dark else "r")
+        ax.axhline(0, color=zero_col, linestyle="--" if use_colors else "-", linewidth=1.1)
         if not np.isnan(res["Vflu"][iL]):
-            ax.plot(res["Vflu"][iL], 0, "bo", markersize=6, label=f"Flutter: V_f = {res['Vflu'][iL]:.2f} m/s")
+            c_fl = "#4da6ff" if dark else "b"
+            ax.plot(res["Vflu"][iL], 0, "o", color=c_fl, markersize=6, label=f"Flutter: V_f = {res['Vflu'][iL]:.2f} m/s")
         if not np.isnan(res["Vdiv"][iL]):
-            ax.axvline(res["Vdiv"][iL], color="m", linestyle="--", linewidth=1.1)
-            ax.plot(res["Vdiv"][iL], -100, "ms", markersize=6, label=f"Divergence: V_d = {res['Vdiv'][iL]:.2f} m/s")
+            c_dv = "#e879f9" if dark else "m"
+            ax.axvline(res["Vdiv"][iL], color=c_dv, linestyle="--", linewidth=1.1)
+            ax.plot(res["Vdiv"][iL], -100, "s", color=c_dv, markersize=6, label=f"Divergence: V_d = {res['Vdiv'][iL]:.2f} m/s")
 
         ax.set_xlim(0, 250.0)
         ax.set_ylim(-105, 105)
         ax.set_title(f"Damping Ratio vs Speed (Λ = {lam_val}°)")
         ax.set_xlabel("Air Speed (m/s)")
         ax.set_ylabel("Damping Ratio (%)" if p == 0 else "")
-        ax.grid(True, alpha=0.38)
-        if show_leg:
-            ax.legend(loc="upper left", fontsize=7.5)
+        _style_axes(ax, dark=dark, show_leg=show_leg, leg_loc="upper left", leg_fs=7.5)
     fig.tight_layout()
     return fig
 
 
 def fig_to_bytes(fig: Figure, fmt: str = "png", dpi: int = 300) -> bytes:
     buf = io.BytesIO()
+    fc = fig.get_facecolor()
     if fmt == "png":
-        fig.savefig(buf, format="png", dpi=dpi, facecolor="white", bbox_inches="tight")
+        fig.savefig(buf, format="png", dpi=dpi, facecolor=fc, bbox_inches="tight")
     else:
-        fig.savefig(buf, format="svg", facecolor="white", bbox_inches="tight")
+        fig.savefig(buf, format="svg", facecolor=fc, bbox_inches="tight")
     buf.seek(0)
     return buf.getvalue()
 
@@ -1170,6 +1320,8 @@ def next_step_callback():
 # ==============================================================================
 def main():
     init_session_state()
+    dark_mode = is_dark_theme()
+    inject_theme_css(dark_mode)
 
     st.title("Aeroelasticity dynamicapp python porting")
     st.caption(
@@ -1316,12 +1468,14 @@ def main():
 
     # --- TAB 1: CRITICAL SPEEDS ---
     with tab1:
-        fig_crit = make_crit_figure(res, show_leg)
+        fig_crit = make_crit_figure(res, show_leg, dark=dark_mode)
         st.pyplot(fig_crit, use_container_width=True)
+        plt.close(fig_crit)
+        fig_crit_exp = make_crit_figure(res, show_leg, dark=False)
         dl1, dl2, _ = st.columns([1.2, 1.2, 3])
         dl1.download_button(
             "⬇ Export Critical Speeds (PNG)",
-            data=fig_to_bytes(fig_crit, "png"),
+            data=fig_to_bytes(fig_crit_exp, "png"),
             file_name="Critical_Speeds_vs_Sweep_Angle.png",
             mime="image/png",
             use_container_width=True,
@@ -1329,21 +1483,23 @@ def main():
         if include_svg:
             dl2.download_button(
                 "⬇ Export Critical Speeds (SVG)",
-                data=fig_to_bytes(fig_crit, "svg"),
+                data=fig_to_bytes(fig_crit_exp, "svg"),
                 file_name="Critical_Speeds_vs_Sweep_Angle.svg",
                 mime="image/svg+xml",
                 use_container_width=True,
             )
-        plt.close(fig_crit)
+        plt.close(fig_crit_exp)
 
     # --- TAB 2: V-f ---
     with tab2:
-        fig_vf = make_vf_figure(res, plot_lams, show_leg, use_colors)
+        fig_vf = make_vf_figure(res, plot_lams, show_leg, use_colors, dark=dark_mode)
         st.pyplot(fig_vf, use_container_width=True)
+        plt.close(fig_vf)
+        fig_vf_exp = make_vf_figure(res, plot_lams, show_leg, use_colors, dark=False)
         dl1, dl2, _ = st.columns([1.2, 1.2, 3])
         dl1.download_button(
             f"⬇ Export V-f ({plot_lams}) (PNG)",
-            data=fig_to_bytes(fig_vf, "png"),
+            data=fig_to_bytes(fig_vf_exp, "png"),
             file_name="Vf_Sweep_Comparison.png",
             mime="image/png",
             use_container_width=True,
@@ -1351,21 +1507,23 @@ def main():
         if include_svg:
             dl2.download_button(
                 f"⬇ Export V-f ({plot_lams}) (SVG)",
-                data=fig_to_bytes(fig_vf, "svg"),
+                data=fig_to_bytes(fig_vf_exp, "svg"),
                 file_name="Vf_Sweep_Comparison.svg",
                 mime="image/svg+xml",
                 use_container_width=True,
             )
-        plt.close(fig_vf)
+        plt.close(fig_vf_exp)
 
     # --- TAB 3: V-g ---
     with tab3:
-        fig_vg = make_vg_figure(res, plot_lams, show_leg, use_colors)
+        fig_vg = make_vg_figure(res, plot_lams, show_leg, use_colors, dark=dark_mode)
         st.pyplot(fig_vg, use_container_width=True)
+        plt.close(fig_vg)
+        fig_vg_exp = make_vg_figure(res, plot_lams, show_leg, use_colors, dark=False)
         dl1, dl2, _ = st.columns([1.2, 1.2, 3])
         dl1.download_button(
             f"⬇ Export V-g ({plot_lams}) (PNG)",
-            data=fig_to_bytes(fig_vg, "png"),
+            data=fig_to_bytes(fig_vg_exp, "png"),
             file_name="Vg_Sweep_Comparison.png",
             mime="image/png",
             use_container_width=True,
@@ -1373,12 +1531,12 @@ def main():
         if include_svg:
             dl2.download_button(
                 f"⬇ Export V-g ({plot_lams}) (SVG)",
-                data=fig_to_bytes(fig_vg, "svg"),
+                data=fig_to_bytes(fig_vg_exp, "svg"),
                 file_name="Vg_Sweep_Comparison.svg",
                 mime="image/svg+xml",
                 use_container_width=True,
             )
-        plt.close(fig_vg)
+        plt.close(fig_vg_exp)
 
     # --- TAB 4: ASSUMPTIONS & TRADE-OFFS ---
     with tab4:
