@@ -59,7 +59,8 @@ Both Python editions preserve **exact numerical parity** with the MATLAB v5 solv
 ### Option 1 — Launch the Web App (Browser / Streamlit)
 
 #### A. Online (Zero Installation)
-Click the **Open in Streamlit** badge at the top of this page to run `dynamicapp_web.py` directly in your browser.
+Click the **Open in Streamlit** badge at the top of this page to run `dynamicapp_web.py` directly in your browser:
+[open dynamicapp_web here!](https://dynamicapp-aeroelasticity-pylaunchable.streamlit.app/)
 
 #### B. Run Locally
 1. Navigate to `dynamicapp_web/`.
