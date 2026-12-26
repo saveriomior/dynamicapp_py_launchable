@@ -1,6 +1,6 @@
 """
 dynamicapp_web.py
-Interactive Swept-Wing Aeroelasticity Web Application (Streamlit Port of dynamicapp.m v5)
+Aeroelasticity dynamicapp python porting (Streamlit Port of dynamicapp.m)
 
 Features:
   - Exact v5 solver parity with dynamicapp.m & dynamicapp_py.py:
@@ -34,6 +34,7 @@ Deploy free from GitHub:
 from __future__ import annotations
 
 import io
+import threading
 import zipfile
 import html
 
@@ -50,13 +51,16 @@ from matplotlib.patches import Rectangle
 
 import streamlit as st
 
+# Thread lock for Matplotlib's non-thread-safe mathtext parser (used in A4 PDF export)
+_MPL_LOCK = threading.Lock()
+
 
 # ==============================================================================
 # 1. PAGE CONFIG & CUSTOM LIGHT-ACADEMIC STYLING
 # ==============================================================================
 st.set_page_config(
-    page_title="Swept-Wing Aeroelasticity App (v5)",
-    page_icon="✈️",
+    page_title="Aeroelasticity dynamicapp python porting",
+    page_icon="assets/logo.png",
     layout="wide",
     initial_sidebar_state="expanded",
 )
@@ -585,7 +589,7 @@ def make_crit_figure(res: dict, show_leg: bool) -> Figure:
     ax.plot(lam, res["Vdiv"], "-bo", linewidth=1.7, markersize=6, label="Divergence speed")
     ax.plot(lam, res["Vflu"], "-rs", linewidth=1.7, markersize=6, label="Flutter speed")
     ax.set_title("Divergence and Flutter Speed vs Sweep Angle")
-    ax.set_xlabel(r"Sweep angle $\Lambda$ [deg]")
+    ax.set_xlabel("Sweep angle Λ [deg]")
     ax.set_ylabel("Critical speed [m/s]")
     ax.set_xlim(lam[0], lam[-1])
     ax.grid(True, alpha=0.38)
@@ -612,7 +616,7 @@ def make_vf_figure(res: dict, plot_lams: list[int], show_leg: bool, use_colors: 
             ax.plot(vel, res["freq_all"][idx_pos, :, iL], color=col, linewidth=1.3, label=lbl)
             ax.plot(vel, res["freq_all"][idx_neg, :, iL], color=col, linewidth=1.3)
         ax.set_xlim(0, 250.0)
-        ax.set_title(rf"Frequency vs Speed ($\Lambda = {lam_val}^\circ$)")
+        ax.set_title(f"Frequency vs Speed (Λ = {lam_val}°)")
         ax.set_xlabel("Air Speed (m/s)")
         ax.set_ylabel("Frequency (Hz)" if p == 0 else "")
         ax.grid(True, alpha=0.38)
@@ -654,7 +658,7 @@ def make_vg_figure(res: dict, plot_lams: list[int], show_leg: bool, use_colors: 
 
         ax.set_xlim(0, 250.0)
         ax.set_ylim(-105, 105)
-        ax.set_title(rf"Damping Ratio vs Speed ($\Lambda = {lam_val}^\circ$)")
+        ax.set_title(f"Damping Ratio vs Speed (Λ = {lam_val}°)")
         ax.set_xlabel("Air Speed (m/s)")
         ax.set_ylabel("Damping Ratio (%)" if p == 0 else "")
         ax.grid(True, alpha=0.38)
@@ -946,7 +950,7 @@ def build_formulas_a4_pdf_bytes(M: dict) -> bytes:
     z_tag = "0%" if M["st"] == 1 else "1%"
     sub_line = f"{M['step']}  |  {M['dof']}  |  Reg {M['reg_str']}  |  z = {z_tag}  |  Fixed-planform mass A(s)"
 
-    with PdfPages(buf) as pdf:
+    with _MPL_LOCK, PdfPages(buf) as pdf:
         # --- PAGE 1 ---
         fig1 = Figure(figsize=(8.27, 11.69), dpi=150, facecolor="white")
         ax1 = fig1.add_axes([0.0, 0.0, 1.0, 1.0])
