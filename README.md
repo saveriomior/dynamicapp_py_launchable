@@ -1,4 +1,3 @@
-[README.md](https://github.com/user-attachments/files/36873685/README.md)
 # Swept-Wing Aeroelasticity Suite — Python & Web Port (`dynamicapp` v5)
 
 [![Open in Streamlit](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://YOUR-STREAMLIT-APP-URL.streamlit.app)
