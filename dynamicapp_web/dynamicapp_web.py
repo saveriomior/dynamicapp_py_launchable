@@ -34,6 +34,7 @@ Deploy free from GitHub:
 from __future__ import annotations
 
 import io
+import re
 import threading
 import zipfile
 import html
@@ -53,7 +54,7 @@ from pathlib import Path
 from PIL import Image
 import streamlit as st
 
-ICON_PATH = Path(__file__).parent / "assets" / "logo.png"
+ICON_PATH = Path(__file__).parent / "logo.png"
 
 # Thread lock for Matplotlib's non-thread-safe mathtext parser (used in A4 PDF export)
 _MPL_LOCK = threading.Lock()
@@ -97,6 +98,17 @@ def inject_theme_css(dark: bool) -> None:
         css = """
         <style>
             .block-container { padding-top: 1.4rem; padding-bottom: 2rem; }
+            .svg-plot-container {
+                width: 100%;
+                user-select: none;
+                -webkit-user-select: none;
+                -webkit-user-drag: none;
+            }
+            .svg-plot-container svg {
+                width: 100%;
+                height: auto;
+                display: block;
+            }
             .active-banner {
                 background: linear-gradient(135deg, #172554 0%, #1c2230 100%);
                 border: 1px solid #3b82f6;
@@ -189,6 +201,17 @@ def inject_theme_css(dark: bool) -> None:
         css = """
         <style>
             .block-container { padding-top: 1.4rem; padding-bottom: 2rem; }
+            .svg-plot-container {
+                width: 100%;
+                user-select: none;
+                -webkit-user-select: none;
+                -webkit-user-drag: none;
+            }
+            .svg-plot-container svg {
+                width: 100%;
+                height: auto;
+                display: block;
+            }
             .active-banner {
                 background: linear-gradient(135deg, #eef5ff 0%, #f8fbff 100%);
                 border: 1px solid #bfdbfe;
@@ -834,6 +857,25 @@ def fig_to_bytes(fig: Figure, fmt: str = "png", dpi: int = 300) -> bytes:
     return buf.getvalue()
 
 
+def render_svg_plot(fig: Figure, uid: str) -> None:
+    """Render a Matplotlib figure as a crisp, non-draggable inline vector SVG."""
+    buf = io.StringIO()
+    fc = fig.get_facecolor()
+    with _MPL_LOCK:
+        fig.savefig(buf, format="svg", facecolor=fc, bbox_inches="tight")
+    svg = buf.getvalue()
+    # Keep only the <svg>...</svg> element (drop XML/DOCTYPE headers)
+    idx = svg.find("<svg")
+    if idx != -1:
+        svg = svg[idx:]
+    # Namespace internal SVG IDs so multiple inline charts on the page never collide
+    prefix = f"{uid}_"
+    svg = re.sub(r'\bid="([^"]+)"', rf'id="{prefix}\1"', svg)
+    svg = re.sub(r'url\(#([^)]+)\)', rf'url(#{prefix}\1)', svg)
+    svg = re.sub(r'(xlink:href|href)="#([^"]+)"', rf'\1="#{prefix}\2"', svg)
+    st.markdown(f"<div class='svg-plot-container'>{svg}</div>", unsafe_allow_html=True)
+
+
 def match_active_step(cfg: dict) -> int:
     for k, preset in REFINEMENT_PRESETS.items():
         if cfg == preset:
@@ -1469,7 +1511,7 @@ def main():
     # --- TAB 1: CRITICAL SPEEDS ---
     with tab1:
         fig_crit = make_crit_figure(res, show_leg, dark=dark_mode)
-        st.pyplot(fig_crit, use_container_width=True)
+        render_svg_plot(fig_crit, "crit")
         plt.close(fig_crit)
         fig_crit_exp = make_crit_figure(res, show_leg, dark=False)
         dl1, dl2, _ = st.columns([1.2, 1.2, 3])
@@ -1493,7 +1535,7 @@ def main():
     # --- TAB 2: V-f ---
     with tab2:
         fig_vf = make_vf_figure(res, plot_lams, show_leg, use_colors, dark=dark_mode)
-        st.pyplot(fig_vf, use_container_width=True)
+        render_svg_plot(fig_vf, "vf")
         plt.close(fig_vf)
         fig_vf_exp = make_vf_figure(res, plot_lams, show_leg, use_colors, dark=False)
         dl1, dl2, _ = st.columns([1.2, 1.2, 3])
@@ -1517,7 +1559,7 @@ def main():
     # --- TAB 3: V-g ---
     with tab3:
         fig_vg = make_vg_figure(res, plot_lams, show_leg, use_colors, dark=dark_mode)
-        st.pyplot(fig_vg, use_container_width=True)
+        render_svg_plot(fig_vg, "vg")
         plt.close(fig_vg)
         fig_vg_exp = make_vg_figure(res, plot_lams, show_leg, use_colors, dark=False)
         dl1, dl2, _ = st.columns([1.2, 1.2, 3])
