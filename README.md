@@ -1,4 +1,4 @@
-# Swept-Wing Aeroelasticity Suite — Python & Web Port (`dynamicapp` v5)
+# Aeroelasticity dynamicapp python porting (local + web_app) 
 
 [![Open in Streamlit](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://dynamicapp-aeroelasticity-pylaunchable.streamlit.app/)
 
