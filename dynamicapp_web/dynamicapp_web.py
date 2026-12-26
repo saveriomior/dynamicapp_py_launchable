@@ -3,27 +3,28 @@ dynamicapp_web.py
 Interactive Swept-Wing Aeroelasticity Web Application (Streamlit Port of dynamicapp.m v5)
 
 Features:
-  - Exact v5 solver parity with dynamicapp.m & dynamicapp_py.py:
-      * Fixed planform-mass inertia matrix A = m * s * A_shape
-      * 12-point Gauss-Legendre quadrature over u in [0, 1]
-      * 2-DoF, 3-DoF, and 4-DoF assumed mode shapes
-      * Smooth eigenvalue tracking via scipy.optimize.linear_sum_assignment
-      * NaN divergence jump masking for clean V-g curves
-      * Linear interpolation for V_div and V_flu, undamped noise guard
-        (f > 0.1 Hz, tol_damp = 1e-6 %), and post-divergence flutter rejection
-  - Opens directly at Step 2 (2-DoF, Unsteady Mthetadot = -1.2, 2D 2*pi, z = 1%)
-  - 5-Tab Web Interface:
-      1. Critical Speeds vs Sweep
-      2. Frequency vs Speed (V-f)
-      3. Damping Ratio vs Speed (V-g)
-      4. Assumptions & Trade-offs (boxed cards with light-blue ACTIVE highlights)
-      5. Formulas & Matrices (crisp native LaTeX cards + 2-page A4 vector PDF + .tex)
-  - Cached solver (@st.cache_data) for instant tab/slider/color/legend updates
-  - Browser download buttons for single plots, 2-page A4 PDF, .tex, .txt,
-    Export All (ZIP), and Batch Export All 4 Steps (ZIP)
+- Exact v5 solver parity with dynamicapp.m & dynamicapp_py.py:
+  - Fixed planform-mass inertia matrix A = m * s * A_shape
+  - 12-point Gauss-Legendre quadrature over u in [0, 1]
+  - 2-DoF, 3-DoF, and 4-DoF assumed mode shapes
+  - Smooth eigenvalue tracking via scipy.optimize.linear_sum_assignment
+  - NaN divergence jump masking for clean V-g curves
+  - Linear interpolation for V_div and V_flu, undamped noise guard
+    (f > 0.1 Hz, tol_damp = 1e-6 %), and post-divergence flutter rejection
+- Opens directly at Step 2 (2-DoF, Unsteady Mthetadot = -1.2, 2D 2*pi, z = 1%)
+- Automatic Light/Dark theme detection with seamless dark-mode SVG plots
+- 5-Tab Web Interface:
+  1. Critical Speeds vs Sweep
+  2. Frequency vs Speed (V-f)
+  3. Damping Ratio vs Speed (V-g)
+  4. Assumptions & Trade-offs (boxed cards with light-blue ACTIVE highlights)
+  5. Formulas & Matrices (crisp native LaTeX cards + 2-page A4 vector PDF + .tex)
+- Cached solver (@st.cache_data) for instant tab/slider/color/legend updates
+- Browser download buttons for single plots, 2-page A4 PDF, .tex, .txt,
+  Export All (ZIP), and Batch Export All 4 Steps (ZIP)
 
 Run locally:
-  pip install -r requirements_web.txt
+  pip install -r requirements.txt
   streamlit run dynamicapp_web.py
 
 Deploy free from GitHub:
@@ -33,11 +34,12 @@ Deploy free from GitHub:
 
 from __future__ import annotations
 
+import html
 import io
 import re
 import threading
 import zipfile
-import html
+from pathlib import Path
 
 import numpy as np
 from numpy.polynomial.legendre import leggauss
@@ -50,13 +52,12 @@ from matplotlib.figure import Figure
 from matplotlib.backends.backend_pdf import PdfPages
 from matplotlib.patches import Rectangle
 
-from pathlib import Path
 from PIL import Image
 import streamlit as st
 
 ICON_PATH = Path(__file__).parent / "logo.png"
 
-# Thread lock for Matplotlib's non-thread-safe mathtext parser (used in A4 PDF export)
+# Thread lock for Matplotlib's non-thread-safe mathtext/SVG parser
 _MPL_LOCK = threading.Lock()
 
 
@@ -85,7 +86,7 @@ def is_dark_theme() -> bool:
 # 1. PAGE CONFIG & ADAPTIVE LIGHT/DARK STYLING
 # ==============================================================================
 st.set_page_config(
-    page_title="Aeroelasticity dynamicapp python porting",
+    page_title="Aeroelasticity dynamicapp",
     page_icon=Image.open(ICON_PATH) if ICON_PATH.exists() else "✈️",
     layout="wide",
     initial_sidebar_state="expanded",
@@ -857,7 +858,7 @@ def fig_to_bytes(fig: Figure, fmt: str = "png", dpi: int = 300) -> bytes:
     return buf.getvalue()
 
 
-def render_svg_plot(fig: Figure, uid: str) -> None:
+def render_svg_plot(fig: Figure, uid: str, max_width: str | None = None) -> None:
     """Render a Matplotlib figure as a crisp, non-draggable inline vector SVG."""
     buf = io.StringIO()
     fc = fig.get_facecolor()
@@ -873,7 +874,8 @@ def render_svg_plot(fig: Figure, uid: str) -> None:
     svg = re.sub(r'\bid="([^"]+)"', rf'id="{prefix}\1"', svg)
     svg = re.sub(r'url\(#([^)]+)\)', rf'url(#{prefix}\1)', svg)
     svg = re.sub(r'(xlink:href|href)="#([^"]+)"', rf'\1="#{prefix}\2"', svg)
-    st.markdown(f"<div class='svg-plot-container'>{svg}</div>", unsafe_allow_html=True)
+    style_attr = f" style='max-width: {max_width}; margin: 0 auto;'" if max_width else ""
+    st.markdown(f"<div class='svg-plot-container'{style_attr}>{svg}</div>", unsafe_allow_html=True)
 
 
 def match_active_step(cfg: dict) -> int:
@@ -1365,7 +1367,7 @@ def main():
     dark_mode = is_dark_theme()
     inject_theme_css(dark_mode)
 
-    st.title("Aeroelasticity dynamicapp python porting")
+    st.title("Aeroelasticity dynamicapp")
     st.caption(
         "Interactive web port of `dynamicapp.m` — Fixed planform-mass inertia **A(s)**, "
         "12-point Gauss-Legendre quadrature, smooth eigenvalue tracking, and closed-form matrices."
@@ -1511,7 +1513,7 @@ def main():
     # --- TAB 1: CRITICAL SPEEDS ---
     with tab1:
         fig_crit = make_crit_figure(res, show_leg, dark=dark_mode)
-        render_svg_plot(fig_crit, "crit")
+        render_svg_plot(fig_crit, "crit", max_width="82%")
         plt.close(fig_crit)
         fig_crit_exp = make_crit_figure(res, show_leg, dark=False)
         dl1, dl2, _ = st.columns([1.2, 1.2, 3])
