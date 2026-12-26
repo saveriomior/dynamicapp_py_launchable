@@ -1,6 +1,6 @@
 """
 dynamicapp_web.py
-Aeroelasticity dynamicapp python porting (Streamlit Port of dynamicapp.m)
+Interactive Swept-Wing Aeroelasticity Web Application (Streamlit Port of dynamicapp.m v5)
 
 Features:
   - Exact v5 solver parity with dynamicapp.m & dynamicapp_py.py:
@@ -51,6 +51,12 @@ from matplotlib.patches import Rectangle
 
 import streamlit as st
 
+from pathlib import Path
+from PIL import Image
+import streamlit as st
+
+ICON_PATH = Path(__file__).parent / "assets" / "logo.png"
+
 # Thread lock for Matplotlib's non-thread-safe mathtext parser (used in A4 PDF export)
 _MPL_LOCK = threading.Lock()
 
@@ -60,7 +66,7 @@ _MPL_LOCK = threading.Lock()
 # ==============================================================================
 st.set_page_config(
     page_title="Aeroelasticity dynamicapp python porting",
-    page_icon="assets/logo.png",
+    page_icon=Image.open(ICON_PATH),
     layout="wide",
     initial_sidebar_state="expanded",
 )
@@ -1165,7 +1171,7 @@ def next_step_callback():
 def main():
     init_session_state()
 
-    st.title("✈️ Swept-Wing Binary Aeroelasticity App (v5)")
+    st.title("Aeroelasticity dynamicapp python porting")
     st.caption(
         "Interactive web port of `dynamicapp.m` — Fixed planform-mass inertia **A(s)**, "
         "12-point Gauss-Legendre quadrature, smooth eigenvalue tracking, and closed-form matrices."
