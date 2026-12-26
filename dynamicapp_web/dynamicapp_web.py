@@ -55,7 +55,7 @@ from pathlib import Path
 from PIL import Image
 import streamlit as st
 
-ICON_PATH = Path(__file__).parent / "assets" / "logo.png"
+ICON_PATH = Path(__file__).parent / "logo.png"
 
 # Thread lock for Matplotlib's non-thread-safe mathtext parser (used in A4 PDF export)
 _MPL_LOCK = threading.Lock()
