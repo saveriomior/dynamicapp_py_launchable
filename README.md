@@ -1,8 +1,6 @@
 # Swept-Wing Aeroelasticity Suite — Python & Web Port (`dynamicapp` v5)
 
-[![Open in Streamlit](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://YOUR-STREAMLIT-APP-URL.streamlit.app)
-
-> **Tip:** Replace `YOUR-STREAMLIT-APP-URL` above with your live Streamlit Community Cloud URL once deployed.
+[![Open in Streamlit](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)]([https://YOUR-STREAMLIT-APP-URL.streamlit.app](https://dynamicapp-aeroelasticity-pylaunchable.streamlit.app/))
 
 ## Overview
 
