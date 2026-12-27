@@ -4,7 +4,7 @@ An interactive browser-based engineering tool for analyzing **static divergence*
 
 Built with **Streamlit** as a Python web port of the MATLAB `dynamicapp.m` (v5) solver, this app delivers identical aeroelastic physics and numerical accuracy directly in your browser—**no MATLAB license required**.
 
-> **Launch Online:** *(Paste your Streamlit Community Cloud link or badge here once deployed)*
+> **Launch Online:** *(https://dynamicapp-aeroelasticity-pylaunchable.streamlit.app/)*
 
 ---
 
