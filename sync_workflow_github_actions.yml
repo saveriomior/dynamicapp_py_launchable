@@ -1,0 +1,52 @@
+name: Sync to future_updates
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "dynamicapp_web/**"
+      - "dynamicapp_python_downloadable/**"
+  workflow_dispatch:
+
+concurrency:
+  group: sync-future-updates
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout saveriomior/dynamicapp_py_launchable
+        uses: actions/checkout@v4
+        with:
+          path: source
+
+      - name: Checkout yaaaz1/effect-of-wing-sweep
+        uses: actions/checkout@v4
+        with:
+          repository: yaaaz1/effect-of-wing-sweep
+          ref: main
+          token: ${{ secrets.SYNC_TOKEN }}
+          path: target
+
+      - name: Copy app folders into future_updates/
+        run: |
+          mkdir -p target/future_updates/dynamicapp_web target/future_updates/dynamicapp_python_downloadable
+          rsync -av --delete source/dynamicapp_web/ target/future_updates/dynamicapp_web/
+          rsync -av --delete source/dynamicapp_python_downloadable/ target/future_updates/dynamicapp_python_downloadable/
+          # Optional: uncomment to also overwrite PostSubmission_updates.md
+          # cp source/PostSubmission_updates.md target/future_updates/PostSubmission_updates.md
+
+      - name: Commit and push changes
+        working-directory: target
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A future_updates/dynamicapp_web future_updates/dynamicapp_python_downloadable
+          # If you uncommented the cp line above, add future_updates/PostSubmission_updates.md here too
+          if ! git diff --cached --quiet; then
+            git commit -m "Sync Python & web app from saveriomior/dynamicapp_py_launchable"
+            git push origin main
+          else
+            echo "No changes to sync."
+          fi
