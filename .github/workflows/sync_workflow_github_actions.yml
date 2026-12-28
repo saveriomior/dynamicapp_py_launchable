@@ -1,4 +1,4 @@
-name: Sync to future_updates
+name: Sync to future_updates/webapp_developement
 
 on:
   push:
@@ -30,24 +30,24 @@ jobs:
           token: ${{ secrets.SYNC_TOKEN }}
           path: target
 
-      - name: Copy app folders into future_updates/
+      - name: Copy app folders into future_updates/webapp_developement/
         run: |
-          mkdir -p target/future_updates/dynamicapp_web target/future_updates/dynamicapp_python_downloadable
-          rsync -av --delete source/dynamicapp_web/ target/future_updates/dynamicapp_web/
-          rsync -av --delete source/dynamicapp_python_downloadable/ target/future_updates/dynamicapp_python_downloadable/
-          cp source/README.md target/future_updates/README.md
+          mkdir -p target/future_updates/webapp_developement/dynamicapp_web target/future_updates/webapp_developement/dynamicapp_python_downloadable
+          rsync -av --delete source/dynamicapp_web/ target/future_updates/webapp_developement/dynamicapp_web/
+          rsync -av --delete source/dynamicapp_python_downloadable/ target/future_updates/webapp_developement/dynamicapp_python_downloadable/
+          cp source/README.md target/future_updates/webapp_developement/README.md
           # Optional: uncomment to also overwrite PostSubmission_updates.md
-          # cp source/PostSubmission_updates.md target/future_updates/PostSubmission_updates.md
+          # cp source/PostSubmission_updates.md target/future_updates/webapp_developement/PostSubmission_updates.md
 
       - name: Commit and push changes
         working-directory: target
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A future_updates/dynamicapp_web future_updates/dynamicapp_python_downloadable future_updates/README.md
-          # If you uncommented the cp line above, add future_updates/PostSubmission_updates.md here too
+          git add -A future_updates/webapp_developement/dynamicapp_web future_updates/webapp_developement/dynamicapp_python_downloadable future_updates/webapp_developement/README.md
+          # If you uncommented the cp line above, add future_updates/webapp_developement/PostSubmission_updates.md here too
           if ! git diff --cached --quiet; then
-            git commit -m "Sync Python & web app from saveriomior/dynamicapp_py_launchable"
+            git commit -m "Sync Python & web app into future_updates/webapp_developement"
             git push origin main
           else
             echo "No changes to sync."
