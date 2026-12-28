@@ -42,8 +42,8 @@ jobs:
       - name: Commit and push changes
         working-directory: target
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config user.name "Saverio Mior"
+          git config user.email "42919012+saveriomior@users.noreply.github.com"
           git add -A future_updates/webapp_developement/dynamicapp_web future_updates/webapp_developement/dynamicapp_python_downloadable future_updates/webapp_developement/README.md
           # If you uncommented the cp line above, add future_updates/webapp_developement/PostSubmission_updates.md here too
           if ! git diff --cached --quiet; then
