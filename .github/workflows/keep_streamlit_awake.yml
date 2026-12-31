@@ -1,0 +1,90 @@
+name: Keep Streamlit App Awake
+
+on:
+  schedule:
+    # Runs every 6 hours (safe margin under Streamlit's 12-hour sleep timer)
+    - cron: "0 */6 * * *"
+  workflow_dispatch: # Allows manual "Run workflow" test anytime
+
+jobs:
+  keep-awake:
+    runs-on: ubuntu-latest
+    env:
+      APP_URL: "https://dynamicapp-aeroelasticity-pylaunchable.streamlit.app/"
+      # ONLY LINE TO CHANGE to extend/shorten how long this runs (YYYY-MM-DD, UTC).
+      # Use "2027-02-01" for the start of February, or "2027-02-28" for all of February.
+      STOP_AFTER: "2027-02-28"
+
+    steps:
+      - name: Check expiration date
+        id: check_date
+        run: |
+          TODAY=$(date -u +%Y-%m-%d)
+          echo "Today (UTC): $TODAY | Stop after: $STOP_AFTER"
+          if [[ "$TODAY" > "$STOP_AFTER" ]]; then
+            echo "expired=true" >> "$GITHUB_OUTPUT"
+            echo "Keep-awake window has ended. Skipping run."
+          else
+            echo "expired=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Set up Python
+        if: steps.check_date.outputs.expired == 'false'
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Playwright & Chromium
+        if: steps.check_date.outputs.expired == 'false'
+        run: |
+          python -m pip install --quiet playwright
+          python -m playwright install chromium --with-deps
+
+      - name: Visit app and wake if sleeping
+        if: steps.check_date.outputs.expired == 'false'
+        run: |
+          python - <<'EOF'
+          import os
+          from playwright.sync_api import sync_playwright
+
+          url = os.environ["APP_URL"]
+
+          def find_wake_button(page):
+              for scope in [page, *page.frames]:
+                  btn = scope.get_by_role("button", name="Yes, get this app back up!")
+                  if btn.count() > 0 and btn.first.is_visible():
+                      return btn.first
+              return None
+
+          def is_app_loaded(page):
+              for scope in [page, *page.frames]:
+                  if scope.locator('[data-testid="stAppViewContainer"]').count() > 0:
+                      return True
+              return False
+
+          with sync_playwright() as p:
+              browser = p.chromium.launch(headless=True)
+              page = browser.new_page()
+              page.goto(url, wait_until="domcontentloaded", timeout=60000)
+              page.wait_for_timeout(8000)
+
+              wake_btn = find_wake_button(page)
+              if wake_btn is not None:
+                  print("App was asleep. Clicking wake-up button...")
+                  wake_btn.click()
+                  for _ in range(30):
+                      page.wait_for_timeout(5000)
+                      if is_app_loaded(page):
+                          print("App woke up and loaded successfully!")
+                          break
+                  else:
+                      raise RuntimeError("Timed out waiting for Streamlit app to wake up.")
+              elif is_app_loaded(page):
+                  print("App is already awake! Holding session for 15s to reset timer...")
+                  page.wait_for_timeout(15000)
+              else:
+                  print("Waiting 20s for Streamlit session to finish connecting...")
+                  page.wait_for_timeout(20000)
+
+              browser.close()
+          EOF
